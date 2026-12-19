@@ -1,0 +1,2461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>IRONVALE — Pixel Mining RPG</title>
+  <style>
+    :root {
+      --bg: #120e16;
+      --panel: #2a1e1a;
+      --panel-inner: #3a2a24;
+      --border: #d9a043;
+      --border-dark: #5c3a16;
+      --text: #fbf3e4;
+      --muted: #cbb8a3;
+      --gold: #f6c945;
+      --gem: #5ce1e6;
+      --vip: #ffd166;
+      --pink: #f472b6;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Courier New", Courier, "Lucida Console", monospace;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: crosshair;
+    }
+
+    .pixel-box {
+      background: var(--panel);
+      border: 3px solid var(--border);
+      box-shadow:
+        inset 0 0 0 2px var(--border-dark),
+        0 6px 0 0 rgba(0, 0, 0, 0.55);
+      border-radius: 4px;
+    }
+
+    #hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-chip {
+      background: rgba(34, 24, 20, 0.94);
+      border: 2px solid var(--border);
+      box-shadow: inset 0 0 0 1px var(--border-dark), 0 3px 0 rgba(0, 0, 0, 0.55);
+      padding: 4px 9px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 3px;
+    }
+
+    .lvl-tag {
+      background: var(--border);
+      color: #1f1308;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-weight: 900;
+      border-radius: 2px;
+    }
+
+    .xp-bar {
+      width: 68px;
+      height: 8px;
+      background: #140d0a;
+      border: 2px solid #6b4b2a;
+    }
+
+    .xp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #86efac);
+    }
+
+    .vip-tag {
+      background: var(--vip);
+      color: #241600;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 2px;
+      display: none;
+    }
+    .vip-tag.on { display: inline-block; }
+
+    .px-btn {
+      background: #3d2c25;
+      color: var(--text);
+      border: 2px solid var(--border);
+      box-shadow: inset 0 0 0 1px var(--border-dark), 0 3px 0 #140d0a;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .px-btn:hover { background: #4f3930; }
+    .px-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #140d0a; }
+    .px-btn.vip { color: var(--vip); border-color: var(--vip); }
+    .px-btn.pink { color: #ffe4f1; border-color: var(--pink); background: #5a223e; }
+    .px-btn.pink:hover { background: #702a4d; }
+    .px-btn.gold { background: var(--gold); color: #241604; border-color: #fff3b0; }
+    .px-btn.gem { background: var(--gem); color: #052226; border-color: #d6fbff; }
+    .px-btn.green { background: var(--green); color: #06210f; border-color: #bbf7d0; }
+    .px-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    #buffBar {
+      position: fixed;
+      top: 54px;
+      left: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    .buff-pill {
+      background: rgba(20, 18, 28, 0.92);
+      border: 2px solid var(--gem);
+      color: var(--gem);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    #contextPrompt {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 24, 20, 0.96);
+      border: 3px solid var(--gold);
+      box-shadow: inset 0 0 0 1px var(--border-dark), 0 4px 0 rgba(0, 0, 0, 0.65);
+      color: var(--text);
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      z-index: 15;
+      border-radius: 4px;
+    }
+
+    .key-cap {
+      background: var(--gold);
+      color: #1f1306;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 900;
+      border-radius: 2px;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 24, 20, 0.96);
+      border: 2px solid var(--gold);
+      color: var(--text);
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 40;
+      border-radius: 3px;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 7, 6, 0.74);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid rgba(217, 160, 67, 0.4);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      color: var(--gold);
+      letter-spacing: 0.8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--panel-inner);
+      border: 2px solid #6b4e3c;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-radius: 3px;
+    }
+    .card.vip-card {
+      border-color: var(--vip);
+      background: #3d2d1b;
+    }
+    .card.equipped {
+      border-color: var(--green);
+      background: #233329;
+    }
+
+    .card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      gap: 6px;
+    }
+
+    .card-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .demo-banner {
+      border: 2px dashed var(--gem);
+      background: rgba(92, 225, 230, 0.1);
+      color: var(--gem);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px;
+      margin-bottom: 10px;
+      border-radius: 3px;
+    }
+
+    .sec-title {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 12px 0 6px;
+    }
+
+    .ore-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-inner);
+      border: 2px solid #594134;
+      padding: 7px 10px;
+      margin-bottom: 5px;
+      font-size: 13px;
+      border-radius: 3px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 8px;
+      border: 1px solid #fff;
+    }
+
+    /* Boutique preview & tabs */
+    .boutique-top {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      background: #1f161c;
+      border: 2px solid #6b4e3c;
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    #previewCanvas {
+      width: 112px;
+      height: 112px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: radial-gradient(circle at 50% 60%, #4b3847 0%, #21161f 75%);
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Title Screen */
+    #titleScreen {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 10, 8, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .title-card {
+      max-width: 470px;
+      width: 100%;
+      padding: 28px 26px;
+      text-align: center;
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px;
+      font-size: 44px;
+      letter-spacing: 4px;
+      color: var(--gold);
+      text-shadow: 0 4px 0 #5c3a16;
+    }
+
+    .title-card p {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-chip">
+        <span class="lvl-tag" id="hudLvl">LV 1</span>
+        <div class="xp-bar"><div class="xp-fill" id="hudXp"></div></div>
+        <span class="vip-tag" id="hudVip">VIP</span>
+      </div>
+      <div class="hud-chip" style="color:var(--gold)" id="hudZone">IRONVALE</div>
+      <div class="hud-chip" style="color:var(--gold)">G <span id="hudGold">120</span></div>
+      <div class="hud-chip" style="color:var(--gem)">♦ <span id="hudGems">45</span></div>
+      <div class="hud-chip">⚒ <span id="hudPick">Wood +1</span></div>
+      <div class="hud-chip">BAG <span id="hudBag">0</span></div>
+    </div>
+
+    <div class="hud-group">
+      <button class="px-btn" id="btnClock" title="Click to toggle Live / Dawn / Day / Sunset / Night">LIVE 12:00</button>
+      <button class="px-btn green" id="btnReturnTown" style="display:none">TO TOWN</button>
+      <button class="px-btn pink" id="btnStyle">STYLE</button>
+      <button class="px-btn" id="btnBag">BAG</button>
+      <button class="px-btn vip" id="btnVip">VIP / GEMS</button>
+      <button class="px-btn" id="btnMute">SFX: ON</button>
+    </div>
+  </div>
+
+  <div id="buffBar"></div>
+
+  <button id="contextPrompt">
+    <span class="key-cap">E</span>
+    <span id="contextLabel">Enter</span>
+  </button>
+
+  <div id="toast"></div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal pixel-box">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modalTitle">Shop</h2>
+        <button class="px-btn" id="modalClose">X</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="titleScreen">
+    <div class="title-card pixel-box">
+      <h1>IRONVALE</h1>
+      <p>
+        COZY 32-BIT PIXEL MINING RPG<br /><br />
+        Walk: <strong>WASD / Arrows</strong> (or tap ground)<br />
+        Mine: <strong>Space / Click</strong> &bull; Interact: <strong>E</strong> &bull; Close: <strong>ESC</strong><br />
+        Real-time local day/night cycle &bull; Zero screen shake
+      </p>
+      <button class="px-btn gold" id="playBtn" style="font-size:16px;padding:12px 32px;">START GAME</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. AUDIO ENGINE (Procedural Web Audio API — Zero External Files)
+  // =========================================================================
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+    unlock() {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      } catch (_) {}
+    }
+    tone(freq, endFreq, dur, type = 'square', vol = 0.05, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const amp = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+        amp.gain.setValueAtTime(0.0001, t);
+        amp.gain.linearRampToValueAtTime(vol, t + 0.008);
+        amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(amp);
+        amp.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      } catch (_) {}
+    }
+    step(inMine) { this.tone(inMine ? 160 : 120, 75, 0.04, 'triangle', 0.02); }
+    clink(crit) {
+      this.tone(crit ? 1020 : 580, crit ? 420 : 210, 0.08, 'square', crit ? 0.065 : 0.042);
+      if (crit) this.tone(1320, 760, 0.1, 'triangle', 0.048, 0.02);
+    }
+    crumble() {
+      this.tone(220, 62, 0.16, 'sawtooth', 0.065);
+      this.tone(360, 110, 0.11, 'square', 0.038, 0.03);
+    }
+    coin() {
+      this.tone(988, 1318, 0.07, 'square', 0.045);
+      this.tone(1318, 1760, 0.12, 'triangle', 0.055, 0.055);
+    }
+    shopBell() {
+      this.tone(784, 784, 0.08, 'triangle', 0.05, 0);
+      this.tone(1046, 1046, 0.18, 'sine', 0.05, 0.06);
+    }
+    levelUp() {
+      this.tone(523, 523, 0.09, 'square', 0.045, 0);
+      this.tone(659, 659, 0.09, 'square', 0.045, 0.08);
+      this.tone(784, 784, 0.09, 'square', 0.045, 0.16);
+      this.tone(1046, 1046, 0.24, 'triangle', 0.065, 0.24);
+    }
+    warp() {
+      this.tone(260, 780, 0.18, 'triangle', 0.055);
+      this.tone(390, 980, 0.16, 'sine', 0.042, 0.06);
+    }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================================
+  // 2. GAME DATA & COSMETICS CATALOG
+  // =========================================================================
+  const TILE = 32;
+
+  const ORES = {
+    coal:     { name: 'Coal',     c1: '#2f323b', c2: '#4d5261', hi: '#8c92a4', hp: 22,  val: 8,   xp: 8 },
+    copper:   { name: 'Copper',   c1: '#9c4314', c2: '#e07a32', hi: '#ffc994', hp: 38,  val: 18,  xp: 16 },
+    iron:     { name: 'Iron',     c1: '#647082', c2: '#a6b5c9', hi: '#eaf1f8', hp: 64,  val: 30,  xp: 26 },
+    sapphire: { name: 'Sapphire', c1: '#1d4ed8', c2: '#3b82f6', hi: '#bae6fd', hp: 92,  val: 58,  xp: 42 },
+    emerald:  { name: 'Emerald',  c1: '#047857', c2: '#10b981', hi: '#a7f3d0', hp: 108, val: 72,  xp: 50 },
+    gold:     { name: 'Gold',     c1: '#b45309', c2: '#f6c945', hi: '#fff4a3', hp: 120, val: 85,  xp: 58 },
+    ruby:     { name: 'Ruby',     c1: '#9f1239', c2: '#f43f5e', hi: '#fecdd3', hp: 155, val: 130, xp: 76 },
+    mythril:  { name: 'Mythril',  c1: '#6b21a8', c2: '#c084fc', hi: '#f5d0fe', hp: 205, val: 210, xp: 105 }
+  };
+  const ORE_KEYS = Object.keys(ORES);
+
+  const PICKAXES = [
+    { name: 'Wood',    handle: '#6e4220', blade: '#c28b46', hi: '#e8c07a', aura: null,      cost: 0,    dmg: 12, cd: 0.38, crit: 0.08 },
+    { name: 'Copper',  handle: '#5c3317', blade: '#e07a32', hi: '#ffd2a1', aura: '#e07a32', cost: 85,   dmg: 22, cd: 0.34, crit: 0.12 },
+    { name: 'Iron',    handle: '#47362a', blade: '#cbd5e1', hi: '#ffffff', aura: '#cbd5e1', cost: 260,  dmg: 36, cd: 0.29, crit: 0.16 },
+    { name: 'Crystal', handle: '#243a5e', blade: '#38bdf8', hi: '#e0f2fe', aura: '#38bdf8', cost: 680,  dmg: 56, cd: 0.24, crit: 0.22 },
+    { name: 'Mythril', handle: '#341654', blade: '#e879f9', hi: '#fae8ff', aura: '#c084fc', cost: 1550, dmg: 88, cd: 0.19, crit: 0.30 }
+  ];
+
+  const ZONES = [
+    {
+      id: 'copper', name: 'Copper Hollow', req: 'Always Open',
+      ambient: 'rgba(18, 12, 10, 0.56)',
+      floorKey: 'floor_copper', wallKey: 'wall_copper',
+      unlocked: () => true,
+      weights: [['coal', 42], ['copper', 42], ['iron', 16]]
+    },
+    {
+      id: 'crystal', name: 'Crystal Cavern', req: 'Lv.3 or Iron Pickaxe',
+      ambient: 'rgba(10, 18, 34, 0.62)',
+      floorKey: 'floor_crystal', wallKey: 'wall_crystal',
+      unlocked: () => state.level >= 3 || state.pickTier >= 2,
+      weights: [['iron', 28], ['sapphire', 30], ['emerald', 26], ['gold', 16]]
+    },
+    {
+      id: 'magma', name: 'Magma Core', req: 'Lv.6 or Crystal Pickaxe',
+      ambient: 'rgba(26, 8, 8, 0.58)',
+      floorKey: 'floor_magma', wallKey: 'wall_magma',
+      unlocked: () => state.level >= 6 || state.pickTier >= 3,
+      weights: [['gold', 24], ['ruby', 38], ['mythril', 38]]
+    }
+  ];
+
+  // Cosmetics catalog (Gold in-game & Premium simulated real-money / Gem)
+  const COSMETICS = [
+    // Hats
+    { id: 'hat_default', slot: 'hat', name: 'Classic Helmet', cur: 'free', cost: 0, desc: 'Standard yellow miner helmet with brass headlamp.', c1: '#f6c945', c2: '#fff3a1' },
+    { id: 'hat_copper',  slot: 'hat', name: 'Copper Helm',    cur: 'gold', cost: 75, desc: 'Burnished copper hard-hat with warm rivets.', c1: '#d97736', c2: '#ffd2a1' },
+    { id: 'hat_bandana', slot: 'hat', name: 'Crimson Bandana',cur: 'gold', cost: 90, desc: 'Lightweight red explorer bandana & headlamp.', c1: '#dc2626', c2: '#fca5a5' },
+    { id: 'hat_crown',   slot: 'hat', name: 'Royal Crown',    cur: 'irl',  cost: '$2.99', gemCost: 40, desc: 'Golden crown studded with ruby & sapphire.', c1: '#ffd166', c2: '#fff9db' },
+    { id: 'hat_wizard',  slot: 'hat', name: 'Starlight Cap',  cur: 'gem',  cost: 35, desc: 'Deep indigo pointed hat with gold star.', c1: '#4338ca', c2: '#a5b4fc' },
+
+    // Outfits
+    { id: 'out_default', slot: 'outfit', name: 'Denim Overalls', cur: 'free', cost: 0, desc: 'Reliable indigo overalls over red flannel.', c1: '#2563eb', c2: '#b91c1c' },
+    { id: 'out_forest',  slot: 'outfit', name: 'Forest Ranger',  cur: 'gold', cost: 85, desc: 'Moss-green tunic with cream trim.', c1: '#15803d', c2: '#d97706' },
+    { id: 'out_cobalt',  slot: 'outfit', name: 'Cobalt Jacket',  cur: 'gold', cost: 130, desc: 'Crisp navy-slate coat with silver buttons.', c1: '#1e3a8a', c2: '#94a3b8' },
+    { id: 'out_guild',   slot: 'outfit', name: 'Guildmaster Coat',cur: 'irl', cost: '$3.99', gemCost: 55, desc: 'Regal crimson & gold-trimmed velvet coat.', c1: '#9f1239', c2: '#f6c945' },
+
+    // Scarves
+    { id: 'scf_red',     slot: 'scarf', name: 'Crimson Scarf',  cur: 'free', cost: 0, desc: 'Cozy knitted scarf that sways as you walk.', c1: '#ef4444' },
+    { id: 'scf_cyan',    slot: 'scarf', name: 'Glacier Scarf',  cur: 'gold', cost: 50, desc: 'Icy turquoise wool scarf.', c1: '#06b6d4' },
+    { id: 'scf_gold',    slot: 'scarf', name: 'Sunburst Scarf', cur: 'gold', cost: 80, desc: 'Bright golden woven scarf.', c1: '#f59e0b' },
+    { id: 'scf_prism',   slot: 'scarf', name: 'Prism Scarf',    cur: 'gem',  cost: 25, desc: 'Shimmering color-shifting silk scarf.', c1: '#e879f9' },
+
+    // Backpacks
+    { id: 'pak_leather', slot: 'backpack', name: 'Leather Pack',   cur: 'free', cost: 0, desc: 'Sturdy brown canvas mining pack.', c1: '#7a4b25', c2: '#5c361d' },
+    { id: 'pak_crate',   slot: 'backpack', name: 'Timber Satchel', cur: 'gold', cost: 65, desc: 'Reinforced pale-oak supply pack.', c1: '#a87442', c2: '#6e4526' },
+    { id: 'pak_jet',     slot: 'backpack', name: 'Aether Core',    cur: 'irl',  cost: '$1.99', gemCost: 30, desc: 'Glowing crystal-powered explorer pack.', c1: '#38bdf8', c2: '#1e3a8a' },
+
+    // Pickaxe Auras
+    { id: 'aur_none',    slot: 'aura', name: 'No Aura',         cur: 'free', cost: 0, desc: 'Natural unenchanted pickaxe gleam.', c1: null },
+    { id: 'aur_gold',    slot: 'aura', name: 'Solar Spark',     cur: 'gold', cost: 160, desc: 'Warm golden halo around your miner.', c1: '#f6c945' },
+    { id: 'aur_emerald', slot: 'aura', name: 'Verdant Pulse',   cur: 'gem',  cost: 25, desc: 'Animated emerald glow & sparkles.', c1: '#34d399' },
+    { id: 'aur_void',    slot: 'aura', name: 'Starlight Prism', cur: 'irl',  cost: '$2.49', gemCost: 40, desc: 'Rotating violet-cyan crystal aura.', c1: '#c084fc' }
+  ];
+
+  const state = {
+    started: false,
+    scene: 'town', // 'town' | 'mine'
+    zone: ZONES[0],
+    level: 1,
+    xp: 0,
+    xpNext: 55,
+    gold: 120,
+    gems: 45,
+    pickTier: 0,
+    pickLv: 1,
+    bag: { coal: 0, copper: 0, iron: 0, sapphire: 0, emerald: 0, gold: 0, ruby: 0, mythril: 0 },
+    vip: false,
+    dailyClaimed: false,
+    magnet: false,
+    luckTimer: 0,
+    modal: null,
+    styleTab: 'gold', // 'gold' | 'premium'
+    ownedCosmetics: new Set(['hat_default', 'out_default', 'scf_red', 'pak_leather', 'aur_none']),
+    equipped: {
+      hat: 'hat_default',
+      outfit: 'out_default',
+      scarf: 'scf_red',
+      backpack: 'pak_leather',
+      aura: 'aur_none'
+    },
+    previewOverride: null
+  };
+
+  function getCosmetic(id) {
+    return COSMETICS.find(c => c.id === id) || COSMETICS[0];
+  }
+
+  function getActiveEquipped(forPreview = false) {
+    if (forPreview && state.previewOverride) {
+      return { ...state.equipped, [state.previewOverride.slot]: state.previewOverride.id };
+    }
+    return state.equipped;
+  }
+
+  function getPickStats() {
+    const p = PICKAXES[state.pickTier];
+    const b = state.pickLv - 1;
+    const auraItem = getCosmetic(state.equipped.aura);
+    const chosenAura = auraItem && auraItem.c1 ? auraItem.c1 : (state.vip ? '#ffd166' : p.aura);
+    return {
+      name: p.name,
+      handle: p.handle,
+      blade: p.blade,
+      hi: p.hi,
+      aura: chosenAura,
+      dmg: Math.round(p.dmg * (1 + b * 0.22)),
+      cd: Math.max(0.14, p.cd - b * 0.014),
+      crit: Math.min(0.65, p.crit + b * 0.03)
+    };
+  }
+  function getBagCount() {
+    return ORE_KEYS.reduce((s, k) => s + (state.bag[k] || 0), 0);
+  }
+  function getUpgradeCost() {
+    return Math.round(40 * Math.pow(1.48, state.pickLv - 1) * (1 + state.pickTier * 0.65));
+  }
+
+  // =========================================================================
+  // 3. REAL-TIME LOCATION-AWARE DAY/NIGHT CYCLE
+  // =========================================================================
+  const timeSys = {
+    mode: 'live', // 'live' | 'dawn' | 'day' | 'sunset' | 'night'
+    modes: ['live', 'dawn', 'day', 'sunset', 'night'],
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local',
+    sunriseHour: 6.2,
+    sunsetHour: 18.0,
+    phase: 'day',
+    tint: 'rgba(0,0,0,0)',
+    nightStrength: 0,
+    lampStrength: 0.25,
+    hourFloat: 12,
+    label: '12:00'
+  };
+
+  // Optional approximate geolocation sunrise/sunset estimation
+  function estimateSunTimes(lat) {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - start) / 86400000);
+    const decl = 23.44 * Math.sin((2 * Math.PI / 365) * (dayOfYear - 81));
+    const latRad = (lat * Math.PI) / 180;
+    const declRad = (decl * Math.PI) / 180;
+    let cosH = -Math.tan(latRad) * Math.tan(declRad);
+    cosH = Math.max(-0.92, Math.min(0.92, cosH));
+    const halfDayHours = (Math.acos(cosH) * 180) / Math.PI / 15;
+    timeSys.sunriseHour = Math.max(4.5, Math.min(8.5, 12 - halfDayHours));
+    timeSys.sunsetHour = Math.max(15.5, Math.min(20.5, 12 + halfDayHours));
+  }
+
+  try {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => estimateSunTimes(pos.coords.latitude),
+        () => estimateSunTimes(42.0), // Fallback temperate northern latitude
+        { timeout: 4000, maximumAge: 3600000 }
+      );
+    } else {
+      estimateSunTimes(42.0);
+    }
+  } catch (_) {
+    estimateSunTimes(42.0);
+  }
+
+  function updateClockAndLighting() {
+    const now = new Date();
+    let h = now.getHours() + now.getMinutes() / 60;
+
+    if (timeSys.mode === 'dawn') h = timeSys.sunriseHour + 0.1;
+    else if (timeSys.mode === 'day') h = 13.0;
+    else if (timeSys.mode === 'sunset') h = timeSys.sunsetHour - 0.15;
+    else if (timeSys.mode === 'night') h = 23.2;
+
+    timeSys.hourFloat = h;
+    const sr = timeSys.sunriseHour;
+    const ss = timeSys.sunsetHour;
+
+    if (h >= sr - 0.9 && h < sr + 1.1) {
+      // Dawn
+      timeSys.phase = 'DAWN';
+      const p = (h - (sr - 0.9)) / 2.0; // 0..1
+      timeSys.tint = `rgba(255, 152, 84, ${(0.28 * Math.sin(p * Math.PI)).toFixed(3)})`;
+      timeSys.nightStrength = Math.max(0, (1 - p) * 0.42);
+      timeSys.lampStrength = 0.35 + (1 - p) * 0.55;
+    } else if (h >= sr + 1.1 && h < ss - 1.2) {
+      // Day
+      timeSys.phase = 'DAY';
+      timeSys.tint = 'rgba(0, 0, 0, 0)';
+      timeSys.nightStrength = 0;
+      timeSys.lampStrength = 0.14;
+    } else if (h >= ss - 1.2 && h < ss + 0.9) {
+      // Golden Hour / Sunset
+      timeSys.phase = 'SUNSET';
+      const p = (h - (ss - 1.2)) / 2.1;
+      timeSys.tint = `rgba(244, 114, 62, ${(0.34 * Math.sin(p * Math.PI)).toFixed(3)})`;
+      timeSys.nightStrength = Math.max(0, p * 0.48);
+      timeSys.lampStrength = 0.25 + p * 0.7;
+    } else {
+      // Night
+      timeSys.phase = 'NIGHT';
+      timeSys.tint = 'rgba(18, 22, 58, 0.52)';
+      timeSys.nightStrength = 0.62;
+      timeSys.lampStrength = 1.0;
+    }
+
+    const displayHour = timeSys.mode === 'live' ? now.getHours() : Math.floor(h);
+    const displayMin = timeSys.mode === 'live' ? now.getMinutes() : Math.round((h - Math.floor(h)) * 60) % 60;
+    const ampm = displayHour >= 12 ? 'PM' : 'AM';
+    const h12 = displayHour % 12 || 12;
+    const minStr = String(displayMin).padStart(2, '0');
+    const modeTag = timeSys.mode === 'live' ? 'LIVE' : timeSys.mode.toUpperCase();
+    timeSys.label = `${modeTag} ${h12}:${minStr}${ampm}`;
+
+    const btnClock = document.getElementById('btnClock');
+    if (btnClock) {
+      btnClock.textContent = `${timeSys.label} • ${timeSys.phase}`;
+      btnClock.title = `Timezone: ${timeSys.tz} (Click to cycle Live / Dawn / Day / Sunset / Night)`;
+    }
+  }
+
+  // =========================================================================
+  // 4. 32x32 PIXEL-ART SPRITE ATLAS
+  // =========================================================================
+  const OUTLINE = '#2c1e18';
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    return { c, g };
+  }
+  function rct(g, x, y, w, h, color) {
+    g.fillStyle = color;
+    g.fillRect(x, y, w, h);
+  }
+
+  const atlas = {};
+
+  function buildAtlas() {
+    // Grass tiles (4 lush variants)
+    for (let v = 0; v < 4; v++) {
+      const { c, g } = makeCanvas(32, 32);
+      rct(g, 0, 0, 32, 32, '#4a8543');
+      const dk = '#3d7038', lt = '#5c9c4e', hi = '#78b85e';
+      for (let i = 0; i < 14; i++) {
+        const sx = (i * 13 + v * 7) % 30;
+        const sy = (i * 19 + v * 11) % 30;
+        rct(g, sx, sy, 2, 2, i % 3 === 0 ? lt : dk);
+      }
+      if (v === 1) {
+        rct(g, 6, 12, 2, 5, dk); rct(g, 8, 10, 2, 6, hi); rct(g, 10, 13, 2, 4, lt);
+        rct(g, 21, 20, 2, 5, dk); rct(g, 23, 18, 2, 6, hi);
+      } else if (v === 2) {
+        rct(g, 12, 14, 3, 3, lt); rct(g, 16, 14, 3, 3, lt); rct(g, 14, 17, 3, 3, dk);
+        rct(g, 14, 15, 2, 2, hi);
+        rct(g, 24, 6, 2, 4, dk); rct(g, 26, 5, 2, 5, lt);
+      } else if (v === 3) {
+        rct(g, 9, 10, 2, 4, dk);
+        rct(g, 8, 7, 4, 4, '#fff7ed'); rct(g, 9, 8, 2, 2, '#f6c945');
+        rct(g, 22, 21, 2, 3, dk);
+        rct(g, 21, 18, 4, 4, '#fde047'); rct(g, 22, 19, 2, 2, '#f59e0b');
+      }
+      atlas[`grass_${v}`] = c;
+    }
+
+    // Cobblestone
+    {
+      const { c, g } = makeCanvas(32, 32);
+      rct(g, 0, 0, 32, 32, '#5a4d42');
+      rct(g, 2, 15, 4, 2, '#4a7a42'); rct(g, 24, 29, 5, 2, '#4a7a42');
+      const stones = [[2, 2, 13, 12], [17, 2, 13, 10], [2, 16, 10, 14], [14, 14, 16, 16]];
+      for (const [x, y, w, h] of stones) {
+        rct(g, x, y, w, h, '#8c7e70');
+        rct(g, x, y, w - 1, 2, '#b8a99a');
+        rct(g, x, y, 2, h - 1, '#a69788');
+        rct(g, x, y + h - 2, w, 2, '#695d51');
+        rct(g, x + w - 2, y, 2, h, '#695d51');
+      }
+      atlas.cobble = c;
+    }
+
+    // Wooden fence
+    {
+      const { c, g } = makeCanvas(32, 32);
+      rct(g, 0, 25, 32, 5, 'rgba(20, 14, 10, 0.3)');
+      rct(g, 4, 10, 5, 18, '#5e391e'); rct(g, 5, 10, 3, 18, '#87542e'); rct(g, 4, 9, 5, 2, '#b07442');
+      rct(g, 23, 10, 5, 18, '#5e391e'); rct(g, 24, 10, 3, 18, '#87542e'); rct(g, 23, 9, 5, 2, '#b07442');
+      rct(g, 0, 14, 32, 4, '#6e4323'); rct(g, 0, 14, 32, 1, '#a36a3c');
+      rct(g, 0, 21, 32, 4, '#6e4323'); rct(g, 0, 21, 32, 1, '#966136');
+      atlas.fence = c;
+    }
+
+    // Barrel & Crate
+    {
+      const { c, g } = makeCanvas(20, 24);
+      rct(g, 2, 18, 16, 5, 'rgba(0,0,0,0.3)');
+      rct(g, 4, 5, 12, 16, OUTLINE);
+      rct(g, 5, 6, 10, 14, '#7d4b26');
+      rct(g, 6, 6, 3, 14, '#9c6236');
+      rct(g, 5, 9, 10, 2, '#475569');
+      rct(g, 5, 15, 10, 2, '#475569');
+      rct(g, 5, 5, 10, 3, '#b57b4a');
+      atlas.barrel = c;
+    }
+    {
+      const { c, g } = makeCanvas(22, 22);
+      rct(g, 2, 17, 18, 4, 'rgba(0,0,0,0.3)');
+      rct(g, 2, 3, 18, 16, OUTLINE);
+      rct(g, 3, 4, 16, 14, '#8c582e');
+      rct(g, 4, 5, 14, 12, '#a86e3b');
+      rct(g, 3, 9, 16, 2, '#693f1f');
+      rct(g, 5, 5, 2, 12, '#693f1f');
+      rct(g, 15, 5, 2, 12, '#693f1f');
+      atlas.crate = c;
+    }
+
+    // Mine floors & walls
+    const floors = [
+      ['floor_copper',  '#3f332c', '#332822', '#54443b', '#87542e'],
+      ['floor_crystal', '#233142', '#1a2533', '#32465e', '#4c1d95'],
+      ['floor_magma',   '#241417', '#1a0d10', '#381e22', '#ea580c']
+    ];
+    for (const [k, bg, dk, lt, accent] of floors) {
+      const { c, g } = makeCanvas(32, 32);
+      rct(g, 0, 0, 32, 32, bg);
+      rct(g, 4, 6, 5, 3, dk); rct(g, 18, 22, 6, 4, dk);
+      rct(g, 22, 8, 4, 2, lt); rct(g, 7, 20, 5, 2, lt);
+      if (k === 'floor_magma') {
+        rct(g, 11, 14, 8, 2, '#991b1b');
+        rct(g, 13, 14, 4, 1, accent);
+      } else if (k === 'floor_crystal') {
+        rct(g, 10, 12, 2, 2, '#38bdf8');
+      }
+      atlas[k] = c;
+    }
+
+    const walls = [
+      ['wall_copper',  '#1e1714', '#382a23', '#614a3e'],
+      ['wall_crystal', '#0e1624', '#1d2d45', '#3b5880'],
+      ['wall_magma',   '#12080a', '#291216', '#542026']
+    ];
+    for (const [k, base, face, top] of walls) {
+      const { c, g } = makeCanvas(32, 32);
+      rct(g, 0, 0, 32, 32, base);
+      rct(g, 0, 0, 32, 10, top);
+      rct(g, 0, 10, 32, 16, face);
+      rct(g, 2, 13, 10, 5, top);
+      rct(g, 16, 17, 12, 5, base);
+      rct(g, 0, 26, 32, 6, base);
+      atlas[k] = c;
+    }
+
+    // Trees
+    {
+      const { c, g } = makeCanvas(48, 56);
+      rct(g, 10, 46, 28, 8, 'rgba(18, 12, 10, 0.34)');
+      rct(g, 19, 36, 10, 15, OUTLINE);
+      rct(g, 20, 36, 8, 14, '#6e4223');
+      rct(g, 21, 36, 3, 14, '#945d35');
+      rct(g, 8, 22, 32, 18, OUTLINE);
+      rct(g, 10, 12, 28, 14, OUTLINE);
+      rct(g, 14, 6, 20, 10, OUTLINE);
+      rct(g, 10, 22, 28, 16, '#1f4f2b');
+      rct(g, 12, 12, 24, 14, '#276636');
+      rct(g, 16, 8, 16, 8, '#2e753e');
+      rct(g, 11, 20, 12, 8, '#378a47');
+      rct(g, 25, 22, 11, 7, '#2d733b');
+      rct(g, 15, 11, 14, 8, '#47a655');
+      rct(g, 17, 9, 8, 5, '#6ec46b');
+      rct(g, 12, 21, 6, 4, '#59b55c');
+      atlas.oak = c;
+    }
+    {
+      const { c, g } = makeCanvas(42, 58);
+      rct(g, 10, 48, 22, 7, 'rgba(18, 12, 10, 0.32)');
+      rct(g, 17, 38, 8, 15, OUTLINE);
+      rct(g, 18, 38, 6, 14, '#5c361d');
+      rct(g, 19, 38, 2, 14, '#804d2a');
+      const tiers = [[6, 30, 30, 12], [9, 20, 24, 12], [13, 10, 16, 12], [17, 3, 8, 9]];
+      for (const [x, y, w, h] of tiers) {
+        rct(g, x, y, w, h, OUTLINE);
+        rct(g, x + 2, y + 1, w - 4, h - 3, '#1e4d3a');
+        rct(g, x + 3, y + 1, Math.floor((w - 6) * 0.65), h - 5, '#2e7356');
+        rct(g, x + 4, y + 1, Math.floor((w - 8) * 0.4), 3, '#4fa37d');
+      }
+      atlas.pine = c;
+    }
+
+    // Lantern
+    {
+      const { c, g } = makeCanvas(16, 28);
+      rct(g, 4, 24, 8, 3, 'rgba(0,0,0,0.35)');
+      rct(g, 6, 10, 4, 16, '#2f2b36');
+      rct(g, 7, 10, 1, 16, '#565063');
+      rct(g, 4, 24, 8, 2, '#211d26');
+      rct(g, 4, 3, 8, 9, OUTLINE);
+      rct(g, 5, 4, 6, 7, '#ffcf5c');
+      rct(g, 6, 5, 4, 3, '#fff9db');
+      rct(g, 3, 2, 10, 2, '#3b3545');
+      atlas.lantern = c;
+    }
+
+    // Ore veins
+    for (const k of ORE_KEYS) {
+      const o = ORES[k];
+      const { c, g } = makeCanvas(28, 28);
+      rct(g, 4, 21, 20, 5, 'rgba(0,0,0,0.35)');
+      rct(g, 5, 7, 18, 16, OUTLINE);
+      rct(g, 3, 11, 22, 10, OUTLINE);
+      rct(g, 8, 5, 12, 4, OUTLINE);
+      rct(g, 6, 8, 16, 13, '#4a4e5c');
+      rct(g, 4, 12, 20, 8, '#3f4350');
+      rct(g, 8, 7, 12, 4, '#63687a');
+      rct(g, 5, 18, 18, 4, '#2d303a');
+      rct(g, 7, 9, 6, 6, o.c1); rct(g, 8, 9, 4, 4, o.c2); rct(g, 8, 9, 2, 2, o.hi);
+      rct(g, 15, 12, 6, 6, o.c1); rct(g, 16, 12, 4, 4, o.c2); rct(g, 16, 12, 2, 2, o.hi);
+      rct(g, 10, 16, 5, 4, o.c1); rct(g, 11, 16, 3, 2, o.c2);
+      atlas[`ore_${k}`] = c;
+    }
+
+    // 4 Cozy RPG Buildings (128x104)
+    atlas.b_forge    = makeBuilding('#8a331d', '#b84728', '#d96943', '#664a38', '#f59e0b', 'anvil');
+    atlas.b_market   = makeBuilding('#1f5e39', '#2e8550', '#51b072', '#705841', '#4ade80', 'coin');
+    atlas.b_vip      = makeBuilding('#4a2078', '#6c34ab', '#9c63d9', '#4a3b61', '#5ce1e6', 'gem');
+    atlas.b_boutique = makeBuilding('#831843', '#be185d', '#f472b6', '#705851', '#f472b6', 'hat');
+
+    // Mine Entrance Arch
+    {
+      const { c, g } = makeCanvas(112, 84);
+      rct(g, 4, 22, 104, 62, OUTLINE);
+      rct(g, 14, 10, 84, 20, OUTLINE);
+      rct(g, 26, 2, 60, 12, OUTLINE);
+      rct(g, 6, 24, 100, 58, '#4a433e');
+      rct(g, 16, 12, 80, 18, '#5c544e');
+      rct(g, 28, 4, 56, 12, '#736a62');
+      rct(g, 32, 32, 48, 52, '#140f0e');
+      rct(g, 36, 24, 40, 10, '#140f0e');
+      rct(g, 27, 26, 9, 58, '#5c361d'); rct(g, 29, 26, 5, 58, '#87542e');
+      rct(g, 76, 26, 9, 58, '#5c361d'); rct(g, 78, 26, 5, 58, '#87542e');
+      rct(g, 22, 20, 68, 9, '#5c361d'); rct(g, 24, 21, 64, 6, '#966035');
+      rct(g, 37, 34, 6, 8, '#ffcf5c'); rct(g, 38, 35, 4, 4, '#fff9db');
+      rct(g, 69, 34, 6, 8, '#ffcf5c'); rct(g, 70, 35, 4, 4, '#fff9db');
+      rct(g, 46, 62, 4, 22, '#64748b'); rct(g, 62, 62, 4, 22, '#64748b');
+      rct(g, 43, 68, 26, 3, '#5c361d'); rct(g, 43, 76, 26, 3, '#5c361d');
+      atlas.mine_arch = c;
+    }
+
+    // Crystal cluster prop
+    {
+      const { c, g } = makeCanvas(24, 28);
+      rct(g, 4, 20, 16, 6, 'rgba(0,0,0,0.35)');
+      rct(g, 9, 4, 6, 20, '#38bdf8'); rct(g, 11, 5, 2, 16, '#e0f2fe');
+      rct(g, 4, 12, 6, 12, '#8b5cf6'); rct(g, 6, 13, 2, 8, '#ddd6fe');
+      rct(g, 14, 14, 6, 10, '#0ea5e9'); rct(g, 16, 15, 2, 6, '#bae6fd');
+      atlas.crystal_prop = c;
+    }
+  }
+
+  function makeBuilding(roofDk, roofMid, roofHi, wallCol, accent, signType) {
+    const { c, g } = makeCanvas(128, 104);
+    rct(g, 8, 92, 112, 10, 'rgba(18, 12, 10, 0.36)');
+    rct(g, 88, 4, 18, 26, OUTLINE);
+    rct(g, 90, 6, 14, 22, '#7d4438');
+    rct(g, 90, 12, 14, 2, '#592e25');
+    rct(g, 90, 20, 14, 2, '#592e25');
+    rct(g, 86, 2, 22, 6, '#9e5c4e');
+    rct(g, 4, 24, 120, 28, OUTLINE);
+    rct(g, 10, 14, 108, 14, OUTLINE);
+    rct(g, 18, 6, 92, 10, OUTLINE);
+    rct(g, 6, 26, 116, 24, roofDk);
+    rct(g, 12, 16, 104, 12, roofMid);
+    rct(g, 20, 8, 88, 10, roofHi);
+    for (let x = 10; x < 114; x += 12) {
+      rct(g, x, 26, 9, 4, roofMid);
+      rct(g, x + 4, 38, 8, 4, roofMid);
+      rct(g, x + 2, 16, 8, 3, roofHi);
+    }
+    rct(g, 18, 6, 92, 4, '#3d2820');
+    rct(g, 12, 52, 104, 46, OUTLINE);
+    rct(g, 14, 54, 100, 42, wallCol);
+    rct(g, 14, 54, 6, 42, '#402c22');
+    rct(g, 108, 54, 6, 42, '#402c22');
+    rct(g, 14, 90, 100, 6, '#402c22');
+    for (let x = 22; x < 106; x += 12) {
+      rct(g, x, 52, 6, 9, accent);
+      rct(g, x + 6, 52, 6, 9, '#f7f1e3');
+    }
+    for (const wx of [26, 82]) {
+      rct(g, wx - 2, 66, 22, 16, OUTLINE);
+      rct(g, wx, 68, 18, 12, '#ffe07d');
+      rct(g, wx + 8, 68, 2, 12, '#5c3d2e');
+      rct(g, wx, 73, 18, 2, '#5c3d2e');
+      rct(g, wx - 2, 82, 22, 5, '#5e391e');
+      rct(g, wx, 80, 4, 3, '#4ade80');
+      rct(g, wx + 6, 79, 4, 4, '#fb7185');
+      rct(g, wx + 12, 80, 4, 3, '#fde047');
+    }
+    rct(g, 52, 66, 24, 30, OUTLINE);
+    rct(g, 54, 68, 20, 28, '#6e4526');
+    rct(g, 56, 70, 16, 24, '#87542e');
+    rct(g, 68, 82, 3, 3, accent);
+    rct(g, 48, 95, 32, 6, '#9ba1b0');
+    rct(g, 50, 95, 28, 2, '#cbd5e1');
+    rct(g, 50, 28, 28, 20, OUTLINE);
+    rct(g, 52, 30, 24, 16, '#402b1f');
+    if (signType === 'anvil') {
+      rct(g, 56, 35, 16, 3, '#cbd5e1');
+      rct(g, 60, 38, 8, 4, '#94a3b8');
+      rct(g, 57, 42, 14, 2, '#cbd5e1');
+    } else if (signType === 'coin') {
+      rct(g, 59, 33, 10, 10, '#f6c945');
+      rct(g, 62, 35, 4, 6, '#fff3a1');
+    } else if (signType === 'hat') {
+      rct(g, 56, 38, 16, 3, '#f472b6');
+      rct(g, 59, 33, 10, 5, '#fbcfe8');
+      rct(g, 62, 31, 4, 2, '#ffd166');
+    } else {
+      rct(g, 63, 32, 2, 12, '#5ce1e6');
+      rct(g, 58, 36, 12, 4, '#5ce1e6');
+      rct(g, 61, 34, 6, 8, '#5ce1e6');
+      rct(g, 62, 36, 4, 4, '#ffffff');
+    }
+    return c;
+  }
+
+  // =========================================================================
+  // 5. WORLD SETUP
+  // =========================================================================
+  const TOWN_COLS = 30;
+  const TOWN_ROWS = 22;
+  const TOWN_W = TOWN_COLS * TILE;
+  const TOWN_H = TOWN_ROWS * TILE;
+
+  const MINE_COLS = 28;
+  const MINE_ROWS = 20;
+  const MINE_W = MINE_COLS * TILE;
+  const MINE_H = MINE_ROWS * TILE;
+
+  const townBuildings = [
+    { id: 'forge',    name: 'BLACKSMITH FORGE',   x: 112, y: 248, w: 128, h: 104, doorX: 176, doorY: 356, spr: 'b_forge',    col: '#f59e0b' },
+    { id: 'market',   name: 'ORE MARKET',         x: 720, y: 248, w: 128, h: 104, doorX: 784, doorY: 356, spr: 'b_market',   col: '#4ade80' },
+    { id: 'vip',      name: 'GEM & VIP SHOP',     x: 688, y: 76,  w: 128, h: 104, doorX: 752, doorY: 184, spr: 'b_vip',      col: '#5ce1e6' },
+    { id: 'boutique', name: 'STYLE BOUTIQUE',     x: 144, y: 76,  w: 128, h: 104, doorX: 208, doorY: 184, spr: 'b_boutique', col: '#f472b6' }
+  ];
+
+  const mineEntrance = { x: 424, y: 64, w: 112, h: 84, doorX: 480, doorY: 154 };
+  const mineExit = { x: MINE_W / 2, y: MINE_H - 60 };
+  const fountain = { x: TOWN_W / 2, y: TOWN_H / 2 + 26, r: 34 };
+
+  const townTrees = [
+    { x: 24,  y: 20,  t: 'pine' }, { x: 76,  y: 12,  t: 'oak' },
+    { x: 300, y: 14,  t: 'oak'  }, { x: 844, y: 14,  t: 'oak' },
+    { x: 892, y: 22,  t: 'pine' }, { x: 20,  y: 260, t: 'oak' },
+    { x: 36,  y: 452, t: 'pine' }, { x: 104, y: 540, t: 'oak' },
+    { x: 868, y: 456, t: 'oak'  }, { x: 824, y: 556, t: 'pine' },
+    { x: 300, y: 560, t: 'oak'  }, { x: 612, y: 556, t: 'pine' }
+  ];
+
+  const townProps = [
+    { x: 88,  y: 326, s: 'barrel' }, { x: 242, y: 328, s: 'crate' },
+    { x: 696, y: 328, s: 'crate'  }, { x: 852, y: 326, s: 'barrel' },
+    { x: 396, y: 126, s: 'crate'  }, { x: 542, y: 126, s: 'barrel' },
+    { x: 118, y: 152, s: 'barrel' }, { x: 274, y: 154, s: 'crate' }
+  ];
+
+  const townLanterns = [
+    { x: 384, y: 220 }, { x: 560, y: 220 },
+    { x: 384, y: 468 }, { x: 560, y: 468 },
+    { x: 268, y: 328 }, { x: 676, y: 328 },
+    { x: 288, y: 162 }, { x: 656, y: 162 }
+  ];
+
+  const grassMap = [];
+  for (let r = 0; r < TOWN_ROWS; r++) {
+    for (let c = 0; c < TOWN_COLS; c++) {
+      const h = (r * 31 + c * 17) % 14;
+      grassMap.push(h === 0 ? 'grass_3' : h < 3 ? 'grass_2' : h < 7 ? 'grass_1' : 'grass_0');
+    }
+  }
+
+  const fireflies = [];
+  for (let i = 0; i < 34; i++) {
+    fireflies.push({
+      x: Math.random() * TOWN_W,
+      y: Math.random() * TOWN_H,
+      vx: (Math.random() - 0.5) * 14,
+      vy: (Math.random() - 0.5) * 14,
+      p: Math.random() * Math.PI * 2
+    });
+  }
+  const smoke = [];
+  let smokeTimer = 0;
+
+  let oreNodes = [];
+  let mineProps = [];
+  let drops = [];
+  let particles = [];
+  let floats = [];
+  let torches = [];
+
+  function generateMine(zone) {
+    state.zone = zone;
+    oreNodes = [];
+    mineProps = [];
+    drops = [];
+    particles = [];
+    floats = [];
+    torches = [];
+
+    for (let x = 112; x <= MINE_W - 112; x += 144) {
+      torches.push({ x, y: 48 });
+      torches.push({ x, y: MINE_H - 64 });
+    }
+    torches.push({ x: 56, y: MINE_H / 2 });
+    torches.push({ x: MINE_W - 56, y: MINE_H / 2 });
+
+    if (zone.id === 'crystal') {
+      for (let i = 0; i < 10; i++) {
+        mineProps.push({
+          x: 72 + Math.random() * (MINE_W - 144),
+          y: 72 + Math.random() * (MINE_H - 180)
+        });
+      }
+    }
+
+    const totalW = zone.weights.reduce((s, w) => s + w[1], 0);
+    const pickOre = () => {
+      let r = Math.random() * totalW;
+      for (const [k, w] of zone.weights) {
+        r -= w;
+        if (r <= 0) return k;
+      }
+      return zone.weights[0][0];
+    };
+
+    let attempts = 0;
+    while (oreNodes.length < 24 && attempts < 450) {
+      attempts++;
+      const x = 68 + Math.random() * (MINE_W - 136);
+      const y = 72 + Math.random() * (MINE_H - 170);
+      if (Math.hypot(x - mineExit.x, y - mineExit.y) < 86) continue;
+      if (oreNodes.some(n => Math.hypot(n.x - x, n.y - y) < 56)) continue;
+      const type = pickOre();
+      oreNodes.push({
+        type, x, y, r: 14,
+        hp: ORES[type].hp,
+        maxHp: ORES[type].hp,
+        flash: 0,
+        glintSeed: Math.random() * 10
+      });
+    }
+  }
+
+  const player = {
+    x: TOWN_W / 2,
+    y: TOWN_H / 2 + 96,
+    r: 10,
+    facing: 1, // 0:up 1:down 2:left 3:right
+    aimAngle: Math.PI / 2,
+    moving: false,
+    walkT: 0,
+    stepAccum: 0,
+    blinkT: 2.5,
+    swingT: 0,
+    swingCd: 0
+  };
+
+  let moveTarget = null;
+  let camX = 0, camY = 0;
+  let hitstop = 0;
+  let currentInteract = null;
+
+  // =========================================================================
+  // 6. CANVAS & OFF-SCREEN LIGHTING BUFFER
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const lightCanvas = document.createElement('canvas');
+  const lightCtx = lightCanvas.getContext('2d');
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let pixelScale = 2.4;
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    canvas.width = viewW;
+    canvas.height = viewH;
+    ctx.imageSmoothingEnabled = false;
+    pixelScale = viewW < 640 ? 1.85 : viewW < 1100 ? 2.25 : 2.5;
+    lightCanvas.width = Math.ceil(viewW / pixelScale);
+    lightCanvas.height = Math.ceil(viewH / pixelScale);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================================
+  // 7. SHARED MINER SPRITE RENDERER (Used in-world & in Boutique preview)
+  // =========================================================================
+  function drawMinerTo(targetCtx, x, y, t, eq, opts = {}) {
+    const st = getPickStats();
+    const facing = opts.facing !== undefined ? opts.facing : player.facing;
+    const moving = opts.moving !== undefined ? opts.moving : player.moving;
+    const walkT = opts.walkT !== undefined ? opts.walkT : player.walkT;
+    const swingT = opts.swingT !== undefined ? opts.swingT : player.swingT;
+    const aimAngle = opts.aimAngle !== undefined ? opts.aimAngle : player.aimAngle;
+    const blinkOpen = opts.blinkOpen !== undefined ? opts.blinkOpen : player.blinkT > 0;
+    const showPick = opts.showPick !== undefined ? opts.showPick : true;
+
+    const step = moving ? Math.sin(walkT) : 0;
+    const bob = moving ? Math.round(Math.abs(step) * -2) : Math.round(Math.sin(t * 3) * 0.5);
+    const scarfSway = moving ? Math.round(Math.sin(walkT - 0.8) * 2) : Math.round(Math.sin(t * 2.6) * 1.2);
+
+    const hat = getCosmetic(eq.hat);
+    const out = getCosmetic(eq.outfit);
+    const scf = getCosmetic(eq.scarf);
+    const pak = getCosmetic(eq.backpack);
+    const aur = getCosmetic(eq.aura);
+    const auraColor = aur && aur.c1 ? aur.c1 : (state.vip ? '#ffd166' : (showPick ? st.aura : null));
+
+    // Aura glow
+    if (auraColor) {
+      targetCtx.fillStyle = auraColor;
+      targetCtx.globalAlpha = 0.2 + Math.sin(t * 5) * 0.06;
+      targetCtx.beginPath();
+      targetCtx.arc(x, y, 20 + Math.sin(t * 4) * 2, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.globalAlpha = 1;
+      if (aur.id === 'aur_void' || aur.id === 'aur_emerald') {
+        const ox = Math.cos(t * 3.5) * 18;
+        const oy = Math.sin(t * 3.5) * 12;
+        rct(targetCtx, Math.round(x + ox - 1), Math.round(y + oy - 1), 3, 3, '#ffffff');
+        rct(targetCtx, Math.round(x - ox - 1), Math.round(y - oy - 1), 3, 3, auraColor);
+      }
+    }
+
+    // Contact shadow
+    targetCtx.fillStyle = 'rgba(0,0,0,0.34)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(x, y + 12, 9, 4, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Backpack
+    rct(targetCtx, x - 11, y - 4 + bob, 6, 11, OUTLINE);
+    rct(targetCtx, x - 10, y - 3 + bob, 4, 9, pak.c1);
+    if (pak.id === 'pak_jet') {
+      rct(targetCtx, x - 9, y - 1 + bob, 2, 4, '#bae6fd');
+      rct(targetCtx, x - 9, y + 7 + bob, 2, 2 + (Math.floor(t * 10) % 2), '#38bdf8');
+    }
+
+    // Boots
+    const lFoot = step > 0.2 ? -2 : 0;
+    const rFoot = step < -0.2 ? -2 : 0;
+    rct(targetCtx, x - 7, y + 7 + lFoot, 6, 5, OUTLINE);
+    rct(targetCtx, x - 6, y + 8 + lFoot, 4, 3, '#4a2e1b');
+    rct(targetCtx, x + 1, y + 7 + rFoot, 6, 5, OUTLINE);
+    rct(targetCtx, x + 2, y + 8 + rFoot, 4, 3, '#4a2e1b');
+
+    // Outfit (Overalls / Tunic / Coat)
+    rct(targetCtx, x - 8, y - 4 + bob, 16, 12, OUTLINE);
+    rct(targetCtx, x - 7, y - 3 + bob, 14, 10, out.c1);
+    rct(targetCtx, x - 6, y - 3 + bob, 12, 3, out.c2 || '#b91c1c');
+    rct(targetCtx, x - 5, y - 1 + bob, 2, 2, '#f6c945');
+    rct(targetCtx, x + 3, y - 1 + bob, 2, 2, '#f6c945');
+    rct(targetCtx, x - 6, y + 3 + bob, 12, 2, '#5c361d');
+    rct(targetCtx, x - 1, y + 3 + bob, 3, 2, '#f6c945');
+
+    // Swaying Scarf
+    const scarfCol = scf.id === 'scf_prism'
+      ? `hsl(${Math.floor(t * 140) % 360}, 90%, 72%)`
+      : scf.c1;
+    rct(targetCtx, x - 8 + scarfSway, y - 5 + bob, 6, 4, OUTLINE);
+    rct(targetCtx, x - 7 + scarfSway, y - 4 + bob, 4, 3, scarfCol);
+
+    // Head
+    rct(targetCtx, x - 7, y - 16 + bob, 14, 12, OUTLINE);
+    rct(targetCtx, x - 6, y - 15 + bob, 12, 10, '#fcd3a1');
+    rct(targetCtx, x - 6, y - 7 + bob, 12, 2, '#e5a976');
+
+    // Blinking Eyes
+    if (facing !== 0 && blinkOpen) {
+      const ex = facing === 2 ? -2 : facing === 3 ? 2 : 0;
+      rct(targetCtx, x - 4 + ex, y - 11 + bob, 2, 3, OUTLINE);
+      rct(targetCtx, x + 2 + ex, y - 11 + bob, 2, 3, OUTLINE);
+      rct(targetCtx, x - 4 + ex, y - 11 + bob, 1, 1, '#ffffff');
+      rct(targetCtx, x + 2 + ex, y - 11 + bob, 1, 1, '#ffffff');
+    } else if (facing !== 0) {
+      rct(targetCtx, x - 4, y - 9 + bob, 2, 1, OUTLINE);
+      rct(targetCtx, x + 2, y - 9 + bob, 2, 1, OUTLINE);
+    }
+
+    // Hat / Helmet cosmetics
+    if (hat.id === 'hat_crown') {
+      rct(targetCtx, x - 8, y - 22 + bob, 16, 7, OUTLINE);
+      rct(targetCtx, x - 7, y - 20 + bob, 14, 4, hat.c1);
+      rct(targetCtx, x - 7, y - 23 + bob, 3, 3, hat.c1);
+      rct(targetCtx, x - 1, y - 24 + bob, 3, 4, hat.c1);
+      rct(targetCtx, x + 4, y - 23 + bob, 3, 3, hat.c1);
+      rct(targetCtx, x - 1, y - 19 + bob, 2, 2, '#ef4444');
+      rct(targetCtx, x - 5, y - 19 + bob, 2, 2, '#38bdf8');
+      rct(targetCtx, x + 3, y - 19 + bob, 2, 2, '#38bdf8');
+    } else if (hat.id === 'hat_wizard') {
+      rct(targetCtx, x - 10, y - 17 + bob, 20, 3, OUTLINE);
+      rct(targetCtx, x - 9, y - 17 + bob, 18, 2, hat.c1);
+      rct(targetCtx, x - 6, y - 22 + bob, 12, 6, hat.c1);
+      rct(targetCtx, x - 3, y - 27 + bob, 6, 6, hat.c1);
+      rct(targetCtx, x - 1, y - 21 + bob, 2, 2, '#fde047');
+    } else if (hat.id === 'hat_bandana') {
+      rct(targetCtx, x - 8, y - 19 + bob, 16, 5, OUTLINE);
+      rct(targetCtx, x - 7, y - 18 + bob, 14, 3, hat.c1);
+      rct(targetCtx, x - 3, y - 19 + bob, 6, 3, '#5c3a16');
+      rct(targetCtx, x - 2, y - 18 + bob, 4, 2, '#fff9db');
+    } else {
+      rct(targetCtx, x - 8, y - 22 + bob, 16, 7, OUTLINE);
+      rct(targetCtx, x - 7, y - 21 + bob, 14, 5, hat.c1);
+      rct(targetCtx, x - 6, y - 21 + bob, 10, 2, hat.c2 || '#fff3a1');
+      rct(targetCtx, x - 9, y - 16 + bob, 18, 2, OUTLINE);
+      rct(targetCtx, x - 3, y - 20 + bob, 6, 4, '#5c3a16');
+      rct(targetCtx, x - 2, y - 19 + bob, 4, 2, '#fff9db');
+    }
+
+    // Pickaxe + smooth swing arc trail
+    if (showPick) {
+      targetCtx.save();
+      targetCtx.translate(x, y + bob);
+      let swing = 0;
+      if (swingT > 0) {
+        const p = 1 - swingT / 0.19;
+        swing = -1.35 + p * 2.7;
+        targetCtx.strokeStyle = st.hi;
+        targetCtx.lineWidth = 3;
+        targetCtx.globalAlpha = 0.48 * (1 - p);
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, 24, aimAngle - 1.1, aimAngle + swing);
+        targetCtx.stroke();
+        targetCtx.globalAlpha = 1;
+      }
+      targetCtx.rotate(aimAngle + swing);
+      rct(targetCtx, 5, -2, 16, 4, OUTLINE);
+      rct(targetCtx, 6, -1, 14, 2, st.handle);
+      rct(targetCtx, 17, -9, 6, 18, OUTLINE);
+      rct(targetCtx, 18, -8, 4, 16, st.blade);
+      rct(targetCtx, 19, -6, 2, 12, st.hi);
+      targetCtx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 8. UI / MODALS
+  // =========================================================================
+  const hudLvl = document.getElementById('hudLvl');
+  const hudXp = document.getElementById('hudXp');
+  const hudVip = document.getElementById('hudVip');
+  const hudZone = document.getElementById('hudZone');
+  const hudGold = document.getElementById('hudGold');
+  const hudGems = document.getElementById('hudGems');
+  const hudPick = document.getElementById('hudPick');
+  const hudBag = document.getElementById('hudBag');
+  const buffBar = document.getElementById('buffBar');
+  const btnReturnTown = document.getElementById('btnReturnTown');
+  const contextPrompt = document.getElementById('contextPrompt');
+  const contextLabel = document.getElementById('contextLabel');
+  const toastEl = document.getElementById('toast');
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalBody = document.getElementById('modalBody');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function updateHUD() {
+    hudLvl.textContent = `LV ${state.level}`;
+    hudXp.style.width = `${Math.min(100, (state.xp / state.xpNext) * 100)}%`;
+    hudVip.classList.toggle('on', state.vip);
+    hudZone.textContent = state.scene === 'town' ? 'IRONVALE' : state.zone.name.toUpperCase();
+    hudGold.textContent = state.gold.toLocaleString();
+    hudGems.textContent = state.gems.toLocaleString();
+    hudPick.textContent = `${PICKAXES[state.pickTier].name} +${state.pickLv}`;
+    hudBag.textContent = getBagCount();
+    btnReturnTown.style.display = state.scene === 'mine' ? 'inline-block' : 'none';
+
+    const buffs = [];
+    if (state.luckTimer > 0) {
+      const m = Math.floor(state.luckTimer / 60);
+      const s = String(Math.floor(state.luckTimer % 60)).padStart(2, '0');
+      buffs.push(`<span class="buff-pill">2x LUCK ${m}:${s}</span>`);
+    }
+    if (state.magnet) buffs.push(`<span class="buff-pill">MAGNET AURA</span>`);
+    if (state.vip) buffs.push(`<span class="buff-pill" style="color:#ffd166;border-color:#ffd166;">VIP +25% XP / +15% G</span>`);
+    buffBar.innerHTML = buffs.join('');
+  }
+
+  function addXP(amt) {
+    state.xp += Math.round(amt * (state.vip ? 1.25 : 1));
+    while (state.xp >= state.xpNext) {
+      state.xp -= state.xpNext;
+      state.level++;
+      state.xpNext = Math.round(state.xpNext * 1.42);
+      sfx.levelUp();
+      floats.push({ x: player.x, y: player.y - 30, text: `LV ${state.level}!`, color: '#4ade80', life: 1.1 });
+      showToast(`Level Up! Now Level ${state.level}`);
+    }
+    updateHUD();
+  }
+
+  function openModal(type) {
+    state.modal = type;
+    state.previewOverride = null;
+    keys.clear();
+    moveTarget = null;
+    sfx.shopBell();
+    modalBackdrop.classList.add('open');
+    renderModal(type);
+  }
+  function closeModal() {
+    state.modal = null;
+    state.previewOverride = null;
+    modalBackdrop.classList.remove('open');
+  }
+
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+  document.getElementById('btnBag').addEventListener('click', () => { sfx.unlock(); openModal('bag'); });
+  document.getElementById('btnVip').addEventListener('click', () => { sfx.unlock(); openModal('vip'); });
+  document.getElementById('btnStyle').addEventListener('click', () => { sfx.unlock(); openModal('boutique'); });
+  btnReturnTown.addEventListener('click', () => { sfx.unlock(); returnToTown(); });
+  document.getElementById('btnMute').addEventListener('click', (e) => {
+    sfx.unlock();
+    sfx.muted = !sfx.muted;
+    e.target.textContent = sfx.muted ? 'SFX: OFF' : 'SFX: ON';
+  });
+  document.getElementById('btnClock').addEventListener('click', () => {
+    sfx.unlock();
+    const idx = timeSys.modes.indexOf(timeSys.mode);
+    timeSys.mode = timeSys.modes[(idx + 1) % timeSys.modes.length];
+    updateClockAndLighting();
+    showToast(`Lighting: ${timeSys.mode === 'live' ? 'Real-Time (' + timeSys.tz + ')' : timeSys.mode.toUpperCase()}`);
+  });
+
+  function returnToTown() {
+    state.scene = 'town';
+    player.x = mineEntrance.doorX;
+    player.y = mineEntrance.doorY + 24;
+    sfx.warp();
+    updateHUD();
+    showToast('Returned to Ironvale');
+  }
+
+  function renderModal(type) {
+    if (type === 'forge') {
+      modalTitle.textContent = 'BLACKSMITH FORGE';
+      const st = getPickStats();
+      const upCost = getUpgradeCost();
+      let html = `
+        <div class="card" style="margin-bottom:10px;border-color:var(--gold)">
+          <div class="card-row">
+            <span>${st.name} Pickaxe (Lv.${state.pickLv})</span>
+            <span style="color:var(--gold)">DMG ${st.dmg} | CRIT ${Math.round(st.crit * 100)}%</span>
+          </div>
+          <div class="card-desc">Swing Speed: ${Math.round(st.cd * 1000)}ms. Level up for more power &amp; crits!</div>
+          <button class="px-btn gold" id="doUpgrade" ${state.gold < upCost ? 'disabled' : ''}>
+            UPGRADE TO LV.${state.pickLv + 1} (${upCost} G)
+          </button>
+        </div>
+        <div class="sec-title">Pickaxe Tiers</div>
+        <div class="grid-2">
+      `;
+      PICKAXES.forEach((p, idx) => {
+        const owned = idx <= state.pickTier;
+        const canBuy = idx === state.pickTier + 1 && state.gold >= p.cost;
+        html += `
+          <div class="card">
+            <div class="card-row">
+              <span style="color:${p.blade}">${p.name}</span>
+              <span style="font-size:11px;color:var(--muted)">${owned ? 'OWNED' : p.cost + ' G'}</span>
+            </div>
+            <div class="card-desc">DMG ${p.dmg} | CD ${Math.round(p.cd * 1000)}ms | CRIT ${Math.round(p.crit * 100)}%</div>
+            <button class="px-btn ${canBuy ? 'gold' : ''}" data-tier="${idx}" ${owned || !canBuy ? 'disabled' : ''}>
+              ${owned ? (idx === state.pickTier ? 'EQUIPPED' : 'OWNED') : idx === state.pickTier + 1 ? 'BUY TIER' : 'LOCKED'}
+            </button>
+          </div>
+        `;
+      });
+      html += `</div>`;
+      modalBody.innerHTML = html;
+
+      document.getElementById('doUpgrade')?.addEventListener('click', () => {
+        const c = getUpgradeCost();
+        if (state.gold >= c) {
+          state.gold -= c;
+          state.pickLv++;
+          sfx.coin();
+          updateHUD();
+          renderModal('forge');
+          showToast(`Upgraded to Lv.${state.pickLv}!`);
+        }
+      });
+      modalBody.querySelectorAll('[data-tier]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.getAttribute('data-tier'), 10);
+          if (i === state.pickTier + 1 && state.gold >= PICKAXES[i].cost) {
+            state.gold -= PICKAXES[i].cost;
+            state.pickTier = i;
+            state.pickLv = 1;
+            sfx.coin();
+            updateHUD();
+            renderModal('forge');
+            showToast(`Forged ${PICKAXES[i].name} Pickaxe!`);
+          }
+        });
+      });
+    }
+
+    if (type === 'market') {
+      modalTitle.textContent = 'ORE MARKET';
+      const mult = state.vip ? 1.15 : 1;
+      let total = 0;
+      let rows = '';
+      ORE_KEYS.forEach(k => {
+        const qty = state.bag[k] || 0;
+        const unit = Math.round(ORES[k].val * mult);
+        const sub = qty * unit;
+        total += sub;
+        rows += `
+          <div class="ore-line">
+            <span><span class="dot" style="background:${ORES[k].c2}"></span>${ORES[k].name} x${qty}</span>
+            <span style="color:var(--gold)">${unit} G ea ${qty ? '(' + sub + ' G)' : ''}</span>
+          </div>
+        `;
+      });
+      modalBody.innerHTML = `
+        <div class="card-desc" style="margin-bottom:8px;">
+          ${state.vip ? 'VIP Bonus: +15% Sell Value active!' : "Tip: Miner's Pass VIP adds +15% sell value."}
+        </div>
+        ${rows}
+        <button class="px-btn green" id="doSellAll" style="width:100%;padding:10px;margin-top:8px;" ${total <= 0 ? 'disabled' : ''}>
+          SELL ALL (${total.toLocaleString()} G)
+        </button>
+      `;
+      document.getElementById('doSellAll')?.addEventListener('click', () => {
+        if (total <= 0) return;
+        ORE_KEYS.forEach(k => state.bag[k] = 0);
+        state.gold += total;
+        sfx.coin();
+        updateHUD();
+        renderModal('market');
+        showToast(`Sold haul for ${total} G!`);
+      });
+    }
+
+    if (type === 'boutique') {
+      modalTitle.textContent = 'STYLE & COSMETICS BOUTIQUE';
+      const tab = state.styleTab;
+      const filtered = COSMETICS.filter(c =>
+        tab === 'gold' ? (c.cur === 'free' || c.cur === 'gold') : (c.cur === 'gem' || c.cur === 'irl')
+      );
+
+      let cards = '';
+      for (const item of filtered) {
+        const owned = state.ownedCosmetics.has(item.id);
+        const equipped = state.equipped[item.slot] === item.id;
+        let priceLabel = 'OWNED';
+        let btnClass = '';
+        let btnLabel = equipped ? 'EQUIPPED' : 'EQUIP';
+        let disabled = equipped;
+
+        if (!owned) {
+          disabled = false;
+          if (item.cur === 'gold') {
+            priceLabel = `${item.cost} G`;
+            btnClass = state.gold >= item.cost ? 'gold' : '';
+            btnLabel = `BUY (${item.cost} G)`;
+            if (state.gold < item.cost) disabled = true;
+          } else if (item.cur === 'gem') {
+            priceLabel = `${item.cost} ♦`;
+            btnClass = state.gems >= item.cost ? 'gem' : '';
+            btnLabel = `BUY (${item.cost} ♦)`;
+            if (state.gems < item.cost) disabled = true;
+          } else {
+            priceLabel = `${item.cost} (DEMO)`;
+            btnClass = 'pink';
+            btnLabel = `BUY ${item.cost} (DEMO)`;
+          }
+        }
+
+        cards += `
+          <div class="card ${equipped ? 'equipped' : ''}">
+            <div class="card-row">
+              <span>${item.name}</span>
+              <span style="font-size:11px;color:${equipped ? 'var(--green)' : item.cur === 'irl' ? 'var(--pink)' : item.cur === 'gem' ? 'var(--gem)' : 'var(--gold)'}">${priceLabel}</span>
+            </div>
+            <div class="card-desc">[${item.slot.toUpperCase()}] ${item.desc}</div>
+            <div style="display:flex;gap:6px;">
+              <button class="px-btn" data-try="${item.id}" style="flex:0 0 auto;">TRY</button>
+              <button class="px-btn ${btnClass}" data-cos="${item.id}" style="flex:1;" ${disabled ? 'disabled' : ''}>${btnLabel}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      modalBody.innerHTML = `
+        <div class="boutique-top">
+          <canvas id="previewCanvas" width="56" height="56"></canvas>
+          <div style="flex:1;min-width:180px;">
+            <div style="font-weight:700;font-size:14px;color:var(--gold);margin-bottom:4px;">LIVE MINER PREVIEW</div>
+            <div class="card-desc">
+              Click <strong>TRY</strong> on any item to preview it before buying.<br />
+              Balance: <strong style="color:var(--gold)">${state.gold} G</strong> &bull;
+              <strong style="color:var(--gem)">${state.gems} ♦</strong>
+            </div>
+            ${state.previewOverride ? `<button class="px-btn" id="clearPreview" style="margin-top:6px;">RESET PREVIEW</button>` : ''}
+          </div>
+        </div>
+        <div class="tab-row">
+          <button class="px-btn ${tab === 'gold' ? 'gold' : ''}" id="tabGold">GOLD COSMETICS (IN-GAME)</button>
+          <button class="px-btn ${tab === 'premium' ? 'pink' : ''}" id="tabPremium">PREMIUM / REAL-MONEY (DEMO)</button>
+        </div>
+        ${tab === 'premium' ? `<div class="demo-banner">SIMULATED DEMO STORE — No real money is charged. Real payments connect to Stripe/App Store when published.</div>` : ''}
+        <div class="grid-2">${cards}</div>
+      `;
+
+      document.getElementById('tabGold')?.addEventListener('click', () => { state.styleTab = 'gold'; renderModal('boutique'); });
+      document.getElementById('tabPremium')?.addEventListener('click', () => { state.styleTab = 'premium'; renderModal('boutique'); });
+      document.getElementById('clearPreview')?.addEventListener('click', () => { state.previewOverride = null; renderModal('boutique'); });
+
+      modalBody.querySelectorAll('[data-try]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = getCosmetic(btn.getAttribute('data-try'));
+          state.previewOverride = { slot: item.slot, id: item.id };
+          showToast(`Previewing ${item.name}`);
+          renderModal('boutique');
+        });
+      });
+
+      modalBody.querySelectorAll('[data-cos]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = getCosmetic(btn.getAttribute('data-cos'));
+          const owned = state.ownedCosmetics.has(item.id);
+          if (!owned) {
+            if (item.cur === 'gold') {
+              if (state.gold < item.cost) return;
+              state.gold -= item.cost;
+            } else if (item.cur === 'gem') {
+              if (state.gems < item.cost) return;
+              state.gems -= item.cost;
+            }
+            // 'irl' is simulated demo purchase
+            state.ownedCosmetics.add(item.id);
+            sfx.coin();
+            showToast(item.cur === 'irl' ? `(Demo) Unlocked ${item.name}!` : `Purchased ${item.name}!`);
+          }
+          state.equipped[item.slot] = item.id;
+          state.previewOverride = null;
+          updateHUD();
+          renderModal('boutique');
+        });
+      });
+    }
+
+    if (type === 'vip') {
+      modalTitle.textContent = 'GEM & VIP SHOP';
+      modalBody.innerHTML = `
+        <div class="demo-banner">SIMULATED DEMO STORE — No real money is charged</div>
+        <div class="card vip-card" style="margin-bottom:10px;">
+          <div class="card-row">
+            <span style="color:var(--vip)">MINER'S PASS (VIP)</span>
+            <span style="color:var(--vip)">$2.99 / mo</span>
+          </div>
+          <div class="card-desc">+25% XP, +15% Ore Sell Value, Golden Pickaxe Aura, VIP Badge, and +50 Daily Gems.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="px-btn gold" id="toggleVip">${state.vip ? 'ACTIVE (CANCEL DEMO)' : 'ACTIVATE (DEMO)'}</button>
+            ${state.vip ? `<button class="px-btn gem" id="claimDaily" ${state.dailyClaimed ? 'disabled' : ''}>${state.dailyClaimed ? 'CLAIMED' : 'CLAIM +50 GEMS'}</button>` : ''}
+          </div>
+        </div>
+
+        <div class="sec-title">Boosts</div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-row"><span>2x Ore Luck (5m)</span><span style="color:var(--gem)">25 ♦</span></div>
+            <div class="card-desc">Chance for double ore drops while mining.</div>
+            <button class="px-btn gem" id="buyLuck" ${state.gems < 25 ? 'disabled' : ''}>BUY</button>
+          </div>
+          <div class="card">
+            <div class="card-row"><span>Magnet Aura</span><span style="color:var(--gem)">60 ♦</span></div>
+            <div class="card-desc">Permanently pulls loot from 3x farther away.</div>
+            <button class="px-btn gem" id="buyMag" ${state.magnet || state.gems < 60 ? 'disabled' : ''}>${state.magnet ? 'OWNED' : 'BUY'}</button>
+          </div>
+          <div class="card">
+            <div class="card-row"><span>Instant Warp</span><span style="color:var(--gem)">10 ♦</span></div>
+            <div class="card-desc">Warp back to Ironvale Town immediately.</div>
+            <button class="px-btn gem" id="buyWarp" ${state.scene === 'town' || state.gems < 10 ? 'disabled' : ''}>WARP</button>
+          </div>
+        </div>
+
+        <div class="sec-title">Mock Gem Packs (Demo)</div>
+        <div class="grid-2">
+          <div class="card"><div class="card-row"><span>+100 Gems</span><span>$0.99</span></div><button class="px-btn" data-pack="100">ADD DEMO GEMS</button></div>
+          <div class="card"><div class="card-row"><span>+500 Gems</span><span>$3.99</span></div><button class="px-btn" data-pack="500">ADD DEMO GEMS</button></div>
+        </div>
+      `;
+
+      document.getElementById('toggleVip')?.addEventListener('click', () => {
+        state.vip = !state.vip;
+        sfx.coin();
+        updateHUD();
+        renderModal('vip');
+        showToast(state.vip ? 'VIP Pass Activated!' : 'VIP Pass Canceled');
+      });
+      document.getElementById('claimDaily')?.addEventListener('click', () => {
+        state.dailyClaimed = true;
+        state.gems += 50;
+        sfx.coin();
+        updateHUD();
+        renderModal('vip');
+      });
+      document.getElementById('buyLuck')?.addEventListener('click', () => {
+        if (state.gems < 25) return;
+        state.gems -= 25;
+        state.luckTimer = Math.max(state.luckTimer, 300);
+        sfx.coin();
+        updateHUD();
+        renderModal('vip');
+        showToast('2x Ore Luck Active!');
+      });
+      document.getElementById('buyMag')?.addEventListener('click', () => {
+        if (state.magnet || state.gems < 60) return;
+        state.gems -= 60;
+        state.magnet = true;
+        sfx.coin();
+        updateHUD();
+        renderModal('vip');
+        showToast('Magnet Aura Unlocked!');
+      });
+      document.getElementById('buyWarp')?.addEventListener('click', () => {
+        if (state.scene === 'town' || state.gems < 10) return;
+        state.gems -= 10;
+        closeModal();
+        returnToTown();
+      });
+      modalBody.querySelectorAll('[data-pack]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = parseInt(btn.getAttribute('data-pack'), 10);
+          state.gems += n;
+          sfx.coin();
+          updateHUD();
+          showToast(`(Demo) +${n} Gems!`);
+        });
+      });
+    }
+
+    if (type === 'bag') {
+      modalTitle.textContent = 'MINER BAG';
+      let html = '';
+      ORE_KEYS.forEach(k => {
+        html += `<div class="ore-line"><span><span class="dot" style="background:${ORES[k].c2}"></span>${ORES[k].name}</span><span>${state.bag[k] || 0}</span></div>`;
+      });
+      modalBody.innerHTML = html;
+    }
+
+    if (type === 'mineSelect') {
+      modalTitle.textContent = 'MINE ENTRANCE';
+      let html = `<div class="grid-2">`;
+      ZONES.forEach(z => {
+        const ok = z.unlocked();
+        html += `
+          <div class="card">
+            <div class="card-row"><span>${z.name}</span><span style="font-size:11px;color:${ok ? 'var(--green)' : 'var(--red)'}">${ok ? 'OPEN' : 'LOCKED'}</span></div>
+            <div class="card-desc">${z.req}</div>
+            <button class="px-btn ${ok ? 'green' : ''}" data-zone="${z.id}" ${!ok ? 'disabled' : ''}>${ok ? 'DESCEND' : 'LOCKED'}</button>
+          </div>
+        `;
+      });
+      html += `</div>`;
+      modalBody.innerHTML = html;
+      modalBody.querySelectorAll('[data-zone]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const z = ZONES.find(x => x.id === btn.getAttribute('data-zone'));
+          if (!z || !z.unlocked()) return;
+          closeModal();
+          state.scene = 'mine';
+          generateMine(z);
+          player.x = mineExit.x;
+          player.y = mineExit.y - 44;
+          sfx.warp();
+          updateHUD();
+          showToast(`Entered ${z.name}`);
+        });
+      });
+    }
+  }
+
+  // =========================================================================
+  // 9. INPUT HANDLING
+  // =========================================================================
+  const keys = new Set();
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (!state.started) return;
+    if (state.modal) {
+      if (e.code === 'Escape' || e.code === 'KeyE') closeModal();
+      return;
+    }
+    keys.add(e.code);
+    moveTarget = null;
+    if (e.code === 'KeyE' && currentInteract) {
+      sfx.unlock();
+      currentInteract.action();
+    } else if (e.code === 'Space') {
+      sfx.unlock();
+      if (state.scene === 'town' && currentInteract) currentInteract.action();
+      else trySwing();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!state.started || state.modal) return;
+    sfx.unlock();
+    const wx = e.clientX / pixelScale + camX;
+    const wy = e.clientY / pixelScale + camY;
+    player.aimAngle = Math.atan2(wy - player.y, wx - player.x);
+    if (state.scene === 'town') {
+      for (const b of townBuildings) {
+        if (Math.hypot(wx - b.doorX, wy - b.doorY) < 36) {
+          openModal(b.id);
+          return;
+        }
+      }
+      if (Math.hypot(wx - mineEntrance.doorX, wy - mineEntrance.doorY) < 40) {
+        openModal('mineSelect');
+        return;
+      }
+      moveTarget = { x: wx, y: wy };
+    } else {
+      trySwing();
+    }
+  });
+
+  contextPrompt.addEventListener('click', () => {
+    if (currentInteract && !state.modal) {
+      sfx.unlock();
+      currentInteract.action();
+    }
+  });
+
+  document.getElementById('playBtn').addEventListener('click', () => {
+    sfx.unlock();
+    state.started = true;
+    document.getElementById('titleScreen').style.display = 'none';
+    updateHUD();
+  });
+
+  // =========================================================================
+  // 10. MINING & UPDATE (NO Screen Shake!)
+  // =========================================================================
+  function trySwing() {
+    if (player.swingCd > 0) return;
+    const st = getPickStats();
+    player.swingCd = st.cd;
+    player.swingT = 0.19;
+
+    if (state.scene !== 'mine') return;
+
+    const hitX = player.x + Math.cos(player.aimAngle) * 26;
+    const hitY = player.y + Math.sin(player.aimAngle) * 26;
+
+    for (let i = oreNodes.length - 1; i >= 0; i--) {
+      const n = oreNodes[i];
+      if (Math.hypot(n.x - hitX, n.y - hitY) <= n.r + 22) {
+        const crit = Math.random() < st.crit;
+        const dmg = crit ? Math.round(st.dmg * 1.8) : st.dmg;
+        n.hp -= dmg;
+        n.flash = 0.1;
+        hitstop = crit ? 0.032 : 0.016;
+        sfx.clink(crit);
+
+        const def = ORES[n.type];
+        for (let p = 0; p < (crit ? 10 : 5); p++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 35 + Math.random() * 80;
+          particles.push({
+            x: n.x, y: n.y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 15,
+            size: p % 2 ? 3 : 2,
+            color: p % 3 === 0 ? def.hi : p % 2 ? def.c2 : '#64748b',
+            life: 0.4
+          });
+        }
+        floats.push({ x: n.x, y: n.y - 18, text: crit ? `${dmg}!` : `${dmg}`, color: crit ? '#ffd166' : '#ffffff', life: 0.72 });
+
+        if (n.hp <= 0) {
+          sfx.crumble();
+          addXP(def.xp);
+          const count = state.luckTimer > 0 && Math.random() < 0.65 ? 2 : 1;
+          for (let b = 0; b < count; b++) {
+            drops.push({
+              type: n.type,
+              x: n.x + (Math.random() - 0.5) * 10,
+              y: n.y + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 55,
+              vy: (Math.random() - 0.5) * 55
+            });
+          }
+          oreNodes.splice(i, 1);
+        }
+        break;
+      }
+    }
+  }
+
+  function resolveRect(pxVal, pyVal, r, rect) {
+    const cx = Math.max(rect.x, Math.min(pxVal, rect.x + rect.w));
+    const cy = Math.max(rect.y, Math.min(pyVal, rect.y + rect.h));
+    const dx = pxVal - cx, dy = pyVal - cy;
+    const d = Math.hypot(dx, dy);
+    if (d < r && d > 0.001) {
+      return { x: pxVal + (dx / d) * (r - d), y: pyVal + (dy / d) * (r - d) };
+    }
+    return { x: pxVal, y: pyVal };
+  }
+
+  let clockTimer = 0;
+
+  function update(dt) {
+    clockTimer += dt;
+    if (clockTimer >= 1.0) {
+      clockTimer = 0;
+      updateClockAndLighting();
+    }
+
+    if (state.luckTimer > 0) {
+      const prev = Math.floor(state.luckTimer);
+      state.luckTimer = Math.max(0, state.luckTimer - dt);
+      if (Math.floor(state.luckTimer) !== prev) updateHUD();
+    }
+    if (hitstop > 0) { hitstop = Math.max(0, hitstop - dt); return; }
+
+    player.blinkT -= dt;
+    if (player.blinkT < -0.14) player.blinkT = 2.4 + Math.random() * 2.2;
+
+    if (state.scene === 'town') {
+      smokeTimer += dt;
+      if (smokeTimer > 0.35) {
+        smokeTimer = 0;
+        for (const b of townBuildings) {
+          smoke.push({ x: b.x + 97, y: b.y + 2, r: 3, life: 1.8 });
+        }
+      }
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const s = smoke[i];
+        s.life -= dt;
+        s.y -= 14 * dt;
+        s.x += Math.sin(s.y * 0.06) * 8 * dt;
+        s.r += 2.2 * dt;
+        if (s.life <= 0) smoke.splice(i, 1);
+      }
+      for (const f of fireflies) {
+        f.x += f.vx * dt; f.y += f.vy * dt; f.p += dt * 3;
+        if (f.x < 10 || f.x > TOWN_W - 10) f.vx *= -1;
+        if (f.y < 10 || f.y > TOWN_H - 10) f.vy *= -1;
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+      else { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.88; p.vy *= 0.88; }
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.life -= dt;
+      f.y -= 24 * dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+
+    if (!state.started || state.modal) {
+      contextPrompt.style.display = 'none';
+      return;
+    }
+
+    if (player.swingCd > 0) player.swingCd = Math.max(0, player.swingCd - dt);
+    if (player.swingT > 0) player.swingT = Math.max(0, player.swingT - dt);
+
+    let dx = 0, dy = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
+
+    if (dx === 0 && dy === 0 && moveTarget) {
+      const tx = moveTarget.x - player.x;
+      const ty = moveTarget.y - player.y;
+      if (Math.hypot(tx, ty) > 6) { dx = tx; dy = ty; }
+      else moveTarget = null;
+    }
+
+    const speed = 132;
+    if (dx !== 0 || dy !== 0) {
+      const l = Math.hypot(dx, dy);
+      dx /= l; dy /= l;
+      player.x += dx * speed * dt;
+      player.y += dy * speed * dt;
+      player.moving = true;
+      player.walkT += dt * 11;
+      player.stepAccum += dt;
+      if (player.stepAccum >= 0.28) {
+        player.stepAccum = 0;
+        sfx.step(state.scene === 'mine');
+        particles.push({
+          x: player.x + (Math.random() - 0.5) * 6,
+          y: player.y + 11,
+          vx: -dx * 12, vy: -dy * 12,
+          size: 3, color: state.scene === 'mine' ? '#8c8078' : '#b8a99a',
+          life: 0.25
+        });
+      }
+      player.aimAngle = Math.atan2(dy, dx);
+      if (Math.abs(dx) > Math.abs(dy)) player.facing = dx > 0 ? 3 : 2;
+      else player.facing = dy > 0 ? 1 : 0;
+    } else {
+      player.moving = false;
+    }
+
+    if (state.scene === 'town') {
+      player.x = Math.max(24, Math.min(TOWN_W - 24, player.x));
+      player.y = Math.max(40, Math.min(TOWN_H - 24, player.y));
+
+      for (const b of townBuildings) {
+        const res = resolveRect(player.x, player.y, player.r, { x: b.x + 12, y: b.y + 42, w: b.w - 24, h: b.h - 46 });
+        player.x = res.x; player.y = res.y;
+      }
+      const fd = Math.hypot(player.x - fountain.x, player.y - fountain.y);
+      if (fd < fountain.r + player.r && fd > 0.01) {
+        player.x = fountain.x + ((player.x - fountain.x) / fd) * (fountain.r + player.r);
+        player.y = fountain.y + ((player.y - fountain.y) / fd) * (fountain.r + player.r);
+      }
+
+      currentInteract = null;
+      for (const b of townBuildings) {
+        if (Math.hypot(player.x - b.doorX, player.y - b.doorY) < 46) {
+          currentInteract = { label: `Enter ${b.name}`, action: () => openModal(b.id) };
+          break;
+        }
+      }
+      if (!currentInteract && Math.hypot(player.x - mineEntrance.doorX, player.y - mineEntrance.doorY) < 48) {
+        currentInteract = { label: 'Enter Mines', action: () => openModal('mineSelect') };
+      }
+
+      const vw = viewW / pixelScale;
+      const vh = viewH / pixelScale;
+      camX = Math.max(0, Math.min(Math.max(0, TOWN_W - vw), player.x - vw / 2));
+      camY = Math.max(0, Math.min(Math.max(0, TOWN_H - vh), player.y - vh / 2));
+      if (TOWN_W < vw) camX = (TOWN_W - vw) / 2;
+      if (TOWN_H < vh) camY = (TOWN_H - vh) / 2;
+    } else {
+      player.x = Math.max(40, Math.min(MINE_W - 40, player.x));
+      player.y = Math.max(44, Math.min(MINE_H - 44, player.y));
+
+      for (const n of oreNodes) {
+        if (n.flash > 0) n.flash = Math.max(0, n.flash - dt);
+        const d = Math.hypot(player.x - n.x, player.y - n.y);
+        if (d < player.r + n.r && d > 0.01) {
+          player.x = n.x + ((player.x - n.x) / d) * (player.r + n.r);
+          player.y = n.y + ((player.y - n.y) / d) * (player.r + n.r);
+        }
+      }
+
+      const magR = state.magnet ? 120 : 42;
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i];
+        d.vx *= 0.85; d.vy *= 0.85;
+        d.x += d.vx * dt; d.y += d.vy * dt;
+        const dist = Math.hypot(player.x - d.x, player.y - d.y);
+        if (dist < magR) {
+          d.x += ((player.x - d.x) / Math.max(1, dist)) * 185 * dt;
+          d.y += ((player.y - d.y) / Math.max(1, dist)) * 185 * dt;
+        }
+        if (dist < 16) {
+          state.bag[d.type] = (state.bag[d.type] || 0) + 1;
+          sfx.coin();
+          floats.push({ x: player.x, y: player.y - 22, text: `+1 ${ORES[d.type].name}`, color: ORES[d.type].hi, life: 0.75 });
+          drops.splice(i, 1);
+          updateHUD();
+        }
+      }
+
+      currentInteract = null;
+      if (Math.hypot(player.x - mineExit.x, player.y - mineExit.y) < 46) {
+        currentInteract = { label: 'Return to Town', action: returnToTown };
+      }
+
+      const vw = viewW / pixelScale;
+      const vh = viewH / pixelScale;
+      camX = Math.max(0, Math.min(Math.max(0, MINE_W - vw), player.x - vw / 2));
+      camY = Math.max(0, Math.min(Math.max(0, MINE_H - vh), player.y - vh / 2));
+      if (MINE_W < vw) camX = (MINE_W - vw) / 2;
+      if (MINE_H < vh) camY = (MINE_H - vh) / 2;
+    }
+
+    if (currentInteract) {
+      contextLabel.textContent = currentInteract.label;
+      contextPrompt.style.display = 'flex';
+    } else {
+      contextPrompt.style.display = 'none';
+    }
+  }
+
+  // =========================================================================
+  // 11. PIXEL RENDERING
+  // =========================================================================
+  function render(now) {
+    const t = now / 1000;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0e0a0d';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    ctx.save();
+    ctx.scale(pixelScale, pixelScale);
+    ctx.translate(Math.round(-camX), Math.round(-camY));
+
+    if (state.scene === 'town') {
+      drawTown(t);
+      drawMinerTo(ctx, Math.round(player.x), Math.round(player.y), t, state.equipped);
+      drawEffects();
+    } else {
+      drawMine(t);
+      drawMinerTo(ctx, Math.round(player.x), Math.round(player.y), t, state.equipped);
+      drawEffects();
+    }
+    ctx.restore();
+
+    if (state.scene === 'mine') {
+      drawMineLighting(t);
+    } else {
+      drawTownLighting(t);
+    }
+
+    // Animate Boutique Live Character Preview if modal open
+    if (state.modal === 'boutique') {
+      const pc = document.getElementById('previewCanvas');
+      if (pc) {
+        const pg = pc.getContext('2d');
+        pg.imageSmoothingEnabled = false;
+        pg.clearRect(0, 0, pc.width, pc.height);
+        drawMinerTo(pg, 28, 36, t, getActiveEquipped(true), {
+          facing: 1,
+          moving: true,
+          walkT: t * 6,
+          swingT: 0,
+          aimAngle: 0.45,
+          blinkOpen: Math.sin(t * 2) > -0.85,
+          showPick: true
+        });
+      }
+    }
+  }
+
+  function drawTown(t) {
+    for (let r = 0; r < TOWN_ROWS; r++) {
+      for (let c = 0; c < TOWN_COLS; c++) {
+        ctx.drawImage(atlas[grassMap[r * TOWN_COLS + c]], c * TILE, r * TILE);
+      }
+    }
+    for (let r = 4; r < TOWN_ROWS - 2; r++) {
+      ctx.drawImage(atlas.cobble, 14 * TILE, r * TILE);
+      ctx.drawImage(atlas.cobble, 15 * TILE, r * TILE);
+    }
+    for (let c = 5; c < TOWN_COLS - 5; c++) {
+      ctx.drawImage(atlas.cobble, c * TILE, 11 * TILE);
+      ctx.drawImage(atlas.cobble, c * TILE, 12 * TILE);
+    }
+    for (let r = 6; r < 11; r++) {
+      ctx.drawImage(atlas.cobble, 23 * TILE, r * TILE);
+      ctx.drawImage(atlas.cobble, 6 * TILE, r * TILE);
+    }
+
+    for (let c = 1; c < TOWN_COLS - 1; c++) {
+      if (c === 14 || c === 15) continue;
+      ctx.drawImage(atlas.fence, c * TILE, (TOWN_ROWS - 2) * TILE);
+    }
+
+    // Animated Central Stone Fountain
+    rct(ctx, fountain.x - 36, fountain.y - 30, 72, 60, 'rgba(0,0,0,0.28)');
+    rct(ctx, fountain.x - 34, fountain.y - 32, 68, 56, OUTLINE);
+    rct(ctx, fountain.x - 32, fountain.y - 30, 64, 52, '#9ba1b0');
+    rct(ctx, fountain.x - 26, fountain.y - 24, 52, 40, '#2b95d6');
+    const fr = Math.floor(t * 4) % 2;
+    rct(ctx, fountain.x - 20 + fr * 4, fountain.y - 16, 14, 3, '#a5f3fc');
+    rct(ctx, fountain.x + 6 - fr * 4, fountain.y + 8, 12, 3, '#a5f3fc');
+    rct(ctx, fountain.x - 6, fountain.y - 16, 12, 18, '#6e7382');
+    rct(ctx, fountain.x - 4, fountain.y - 20 - fr * 2, 8, 6, '#e0f2fe');
+
+    ctx.drawImage(atlas.mine_arch, mineEntrance.x, mineEntrance.y);
+    for (const p of townProps) ctx.drawImage(atlas[p.s], p.x, p.y);
+
+    for (const b of townBuildings) {
+      ctx.drawImage(atlas[b.spr], b.x, b.y);
+      ctx.fillStyle = b.col;
+      ctx.globalAlpha = 0.22 + Math.sin(t * 4) * 0.1;
+      ctx.fillRect(b.doorX - 16, b.doorY - 6, 32, 12);
+      ctx.globalAlpha = 1;
+    }
+
+    for (const s of smoke) {
+      ctx.fillStyle = `rgba(240, 236, 228, ${Math.max(0, s.life / 1.8) * 0.45})`;
+      ctx.fillRect(Math.round(s.x - s.r / 2), Math.round(s.y - s.r / 2), Math.round(s.r), Math.round(s.r));
+    }
+
+    for (const l of townLanterns) {
+      ctx.fillStyle = `rgba(255, 220, 120, ${(0.12 + timeSys.lampStrength * 0.22).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(l.x + 8, l.y + 8, 28 + Math.sin(t * 5 + l.x) * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(atlas.lantern, l.x, l.y);
+    }
+
+    for (const tr of townTrees) {
+      const sway = Math.round(Math.sin(t * 1.6 + tr.x) * 1);
+      ctx.drawImage(atlas[tr.t], tr.x + sway, tr.y);
+    }
+
+    const activeFlies = timeSys.phase === 'NIGHT' ? fireflies.length : timeSys.phase === 'DAY' ? 8 : 18;
+    for (let i = 0; i < activeFlies; i++) {
+      const f = fireflies[i];
+      const a = (0.3 + (Math.sin(f.p) * 0.5 + 0.5) * 0.65) * (0.45 + timeSys.lampStrength * 0.55);
+      ctx.fillStyle = `rgba(255, 244, 150, ${a})`;
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 2);
+    }
+  }
+
+  function drawTownLighting(t) {
+    if (timeSys.nightStrength > 0.02) {
+      const lw = lightCanvas.width;
+      const lh = lightCanvas.height;
+      lightCtx.globalCompositeOperation = 'source-over';
+      lightCtx.fillStyle = timeSys.tint;
+      lightCtx.fillRect(0, 0, lw, lh);
+
+      lightCtx.globalCompositeOperation = 'destination-out';
+      const punch = (wx, wy, rad) => {
+        const sx = wx - camX;
+        const sy = wy - camY;
+        const g = lightCtx.createRadialGradient(sx, sy, rad * 0.12, sx, sy, rad);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        lightCtx.fillStyle = g;
+        lightCtx.beginPath();
+        lightCtx.arc(sx, sy, rad, 0, Math.PI * 2);
+        lightCtx.fill();
+      };
+
+      // Headlamp glow
+      punch(player.x, player.y, 92);
+      punch(player.x + Math.cos(player.aimAngle) * 30, player.y + Math.sin(player.aimAngle) * 30, 48);
+
+      // Street lanterns & shop windows
+      for (const l of townLanterns) punch(l.x + 8, l.y + 8, 72 + Math.sin(t * 6 + l.x) * 4);
+      for (const b of townBuildings) punch(b.doorX, b.doorY - 22, 68);
+      punch(mineEntrance.doorX, mineEntrance.doorY - 30, 72);
+
+      ctx.drawImage(lightCanvas, 0, 0, viewW, viewH);
+    } else if (timeSys.tint !== 'rgba(0, 0, 0, 0)' && timeSys.tint !== 'rgba(0,0,0,0)') {
+      ctx.fillStyle = timeSys.tint;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+  }
+
+  function drawMine(t) {
+    const z = state.zone;
+    for (let r = 0; r < MINE_ROWS; r++) {
+      for (let c = 0; c < MINE_COLS; c++) {
+        const isWall = r === 0 || c === 0 || r === MINE_ROWS - 1 || c === MINE_COLS - 1;
+        ctx.drawImage(atlas[isWall ? z.wallKey : z.floorKey], c * TILE, r * TILE);
+      }
+    }
+
+    for (const p of mineProps) {
+      ctx.drawImage(atlas.crystal_prop, Math.round(p.x - 12), Math.round(p.y - 14));
+    }
+
+    for (const tr of torches) {
+      rct(ctx, tr.x - 2, tr.y, 4, 10, '#6e4223');
+      rct(ctx, tr.x - 3, tr.y - 6, 6, 6, Math.floor(t * 8) % 2 ? '#ffe07d' : '#f97316');
+      rct(ctx, tr.x - 1, tr.y - 4, 2, 3, '#fff9db');
+    }
+
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.28)';
+    ctx.beginPath();
+    ctx.arc(mineExit.x, mineExit.y, 22 + Math.sin(t * 4) * 3, 0, Math.PI * 2);
+    ctx.fill();
+    rct(ctx, mineExit.x - 14, mineExit.y - 10, 28, 20, '#1f4f2b');
+    rct(ctx, mineExit.x - 10, mineExit.y - 6, 20, 12, '#4ade80');
+
+    for (const n of oreNodes) {
+      if (n.flash > 0) {
+        rct(ctx, Math.round(n.x - 12), Math.round(n.y - 11), 24, 22, '#ffffff');
+      } else {
+        ctx.drawImage(atlas[`ore_${n.type}`], Math.round(n.x - 14), Math.round(n.y - 14));
+        if (Math.sin(t * 4 + n.glintSeed) > 0.72) {
+          rct(ctx, Math.round(n.x - 5), Math.round(n.y - 6), 3, 3, '#ffffff');
+        }
+      }
+      if (n.hp < n.maxHp) {
+        const pct = Math.max(0, n.hp / n.maxHp);
+        rct(ctx, Math.round(n.x - 13), Math.round(n.y - 19), 26, 4, '#140f0e');
+        rct(ctx, Math.round(n.x - 12), Math.round(n.y - 18), Math.round(24 * pct), 2, '#4ade80');
+        rct(ctx, Math.round(n.x - 1), Math.round(n.y - 4), 2, 9, '#1c1816');
+      }
+    }
+
+    for (const d of drops) {
+      const def = ORES[d.type];
+      const bob = Math.round(Math.sin(t * 6 + d.x) * 2);
+      rct(ctx, Math.round(d.x - 5), Math.round(d.y - 5 + bob), 10, 10, OUTLINE);
+      rct(ctx, Math.round(d.x - 4), Math.round(d.y - 4 + bob), 8, 8, def.c1);
+      rct(ctx, Math.round(d.x - 3), Math.round(d.y - 3 + bob), 5, 5, def.c2);
+      rct(ctx, Math.round(d.x - 3), Math.round(d.y - 3 + bob), 2, 2, '#ffffff');
+    }
+  }
+
+  function drawMineLighting(t) {
+    const lw = lightCanvas.width;
+    const lh = lightCanvas.height;
+    lightCtx.globalCompositeOperation = 'source-over';
+    lightCtx.fillStyle = state.zone.ambient;
+    lightCtx.fillRect(0, 0, lw, lh);
+
+    lightCtx.globalCompositeOperation = 'destination-out';
+    const punchLight = (wx, wy, rad) => {
+      const sx = wx - camX;
+      const sy = wy - camY;
+      const g = lightCtx.createRadialGradient(sx, sy, rad * 0.15, sx, sy, rad);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      lightCtx.fillStyle = g;
+      lightCtx.beginPath();
+      lightCtx.arc(sx, sy, rad, 0, Math.PI * 2);
+      lightCtx.fill();
+    };
+
+    punchLight(player.x, player.y, 118 + Math.sin(t * 4) * 4);
+    punchLight(player.x + Math.cos(player.aimAngle) * 34, player.y + Math.sin(player.aimAngle) * 34, 62);
+    for (const tr of torches) punchLight(tr.x, tr.y, 92 + Math.sin(t * 8 + tr.x) * 6);
+    punchLight(mineExit.x, mineExit.y, 76);
+    for (const p of mineProps) punchLight(p.x, p.y, 58);
+
+    ctx.drawImage(lightCanvas, 0, 0, viewW, viewH);
+  }
+
+  function drawEffects() {
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / 0.4);
+      rct(ctx, Math.round(p.x), Math.round(p.y), p.size || 2, p.size || 2, p.color);
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 9px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, f.life / 0.72);
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // =========================================================================
+  // 12. MAIN LOOP
+  // =========================================================================
+  buildAtlas();
+  updateClockAndLighting();
+  updateHUD();
+
+  let lastTs = 0;
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+    update(dt);
+    render(ts);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
